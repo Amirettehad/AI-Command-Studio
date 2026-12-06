@@ -1,0 +1,20 @@
+{
+  "name": "AI Command Studio — استودیوی فرمان هوش مصنوعی",
+  "short_name": "AI Command",
+  "description": "Bilingual (FA/EN) mobile-first PWA hub for discovering, connecting and using free & paid AI models — local in-browser models, free-key gateways and commercial APIs.",
+  "id": "ai-command-studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "dir": "rtl",
+  "lang": "fa",
+  "categories": ["productivity", "utilities", "developer"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
