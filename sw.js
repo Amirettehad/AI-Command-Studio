@@ -1,79 +1,108 @@
-/* AI Command Studio — service worker: offline app shell + runtime cache for fonts/CDN libs. */
+/* AI Command Studio — Service Worker
+   Strategy:
+   - App shell: precached, cache-first with background refresh (stale-while-revalidate).
+   - Navigations: network-first, offline fallback to cached index.
+   - CDN hosts (ES modules for local engines): stale-while-revalidate runtime cache.
+   - API calls (chat providers): never intercepted. */
 const VERSION = 'acs-v1.0.0';
-const SCOPE_HREF = self.registration.scope;
-const url = p => new URL(p, SCOPE_HREF).href;
-
-const CORE = [
-  'index.html', 'manifest.webmanifest', 'css/styles.css',
-  'js/ui.js', 'js/i18n.js', 'js/store.js', 'js/crypto.js', 'js/catalog.js',
-  'js/gateway.js', 'js/hub.js', 'js/chat.js', 'js/prompts.js', 'js/settings.js', 'js/main.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/favicon.svg'
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/main.css',
+  './js/app.js',
+  './js/i18n.js',
+  './js/store.js',
+  './js/ui.js',
+  './js/gateway.js',
+  './js/catalog.js',
+  './js/net.js',
+  './js/local-llm.js',
+  './js/modules/picker.js',
+  './js/modules/home.js',
+  './js/modules/hub.js',
+  './js/modules/chat.js',
+  './js/modules/prompts.js',
+  './js/modules/optimizer.js',
+  './js/modules/benchmark.js',
+  './js/modules/debate.js',
+  './js/modules/routing.js',
+  './js/modules/monitor.js',
+  './js/modules/history.js',
+  './js/modules/settings.js',
+  './js/modules/about.js',
+  './icons/favicon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/icon-180.png',
+  './LICENSE',
+  './README.md'
 ];
+const CDN_HOSTS = ['cdn.jsdelivr.net', 'esm.sh', 'esm.run', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
-const EXT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'esm.run'];
-
-self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const cache = await caches.open(VERSION);
-    // resilient precache: a single failure must not break installation
-    await Promise.allSettled(CORE.map(async p => {
-      try {
-        const res = await fetch(url(p), { cache: 'reload' });
-        if (res.ok) await cache.put(url(p), res);
-      } catch {}
-    }));
-  })());
-  self.skipWaiting();
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+  );
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== VERSION && !k.startsWith(VERSION + '-ext')).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
-self.addEventListener('fetch', e => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const u = new URL(req.url);
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
 
-  // App origin
-  if (u.origin === self.location.origin){
-    if (req.mode === 'navigate'){
-      e.respondWith((async () => {
-        try { return await fetch(req); }
-        catch {
-          const cache = await caches.open(VERSION);
-          return (await cache.match(url('index.html'))) || new Response('Offline', { status: 503 });
-        }
-      })());
-      return;
-    }
-    e.respondWith((async () => {
-      const cache = await caches.open(VERSION);
-      const hit = await cache.match(req, { ignoreSearch: false });
-      const net = fetch(req).then(res => {
-        if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
-        return res;
-      }).catch(() => hit || Response.error());
-      return hit || net;
-    })());
+function isCdn(url) {
+  return CDN_HOSTS.includes(url.hostname);
+}
+
+async function swr(request, cacheName = VERSION) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, { ignoreVary: true });
+  const network = fetch(request)
+    .then((response) => {
+      if (response && (response.ok || response.type === 'opaque')) {
+        cache.put(request, response.clone()).catch(() => {});
+      }
+      return response;
+    })
+    .catch(() => cached);
+  return cached || network;
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  // Cross-origin API traffic is never intercepted (chat providers, model CDNs, HF hub)
+  if (url.origin !== self.location.origin && !isCdn(url)) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
+          return response;
+        })
+        .catch(async () => (await caches.match('./index.html')) || Response.error())
+    );
     return;
   }
 
-  // Selected cross-origin static resources (fonts / ESM CDN) — stale-while-revalidate
-  if (EXT_HOSTS.includes(u.hostname)){
-    e.respondWith((async () => {
-      const cache = await caches.open(VERSION + '-ext');
-      const hit = await cache.match(req);
-      const net = fetch(req).then(res => {
-        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()).catch(() => {});
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })());
+  if (url.origin === self.location.origin) {
+    event.respondWith(swr(request));
+    return;
   }
-  // everything else (API endpoints, model weights): untouched, straight to network
+  if (isCdn(url)) {
+    event.respondWith(swr(request, VERSION + '-cdn'));
+  }
 });

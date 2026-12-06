@@ -1,0 +1,11 @@
+{
+  "name": "ai-command-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mobile-first PWA hub for discovering, connecting and using free & paid AI models (fa/en, RTL/LTR, offline-ready).",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "icons": "python3 scripts/gen_icons.py"
+  }
+}
