@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#0b1020"/>
+<meta name="color-scheme" content="dark light"/>
+<meta name="description" content="AI Command Studio — bilingual (FA/EN) mobile-first PWA hub for discovering, connecting and using free & paid AI models. استودیوی فرمان هوش مصنوعی"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>AI Command Studio — استودیوی فرمان هوش مصنوعی</title>
+<link rel="manifest" href="./manifest.json"/>
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg"/>
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css"/>
+<link rel="stylesheet" href="./css/app.css"/>
+</head>
+<body>
+<div id="app">
+  <header id="header" class="app-header"></header>
+  <main id="view" class="view" aria-live="polite"></main>
+  <nav id="tabbar" class="tabbar" aria-label="Main"></nav>
+</div>
+<div id="toasts" class="toasts" role="status"></div>
+<div id="modal-root"></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
